@@ -1,0 +1,5 @@
+node_modules/
+# Never commit real trip data
+trip-*.json
+trip-board-*.json
+.claude/settings.local.json

@@ -1,0 +1,10 @@
+{
+  "name": "trip-board",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs --open",
+    "test": "node --test",
+    "stamp": "node tools/stamp.mjs"
+  }
+}
