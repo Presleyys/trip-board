@@ -126,7 +126,7 @@ export function formDialog({ title, fields, values, check, save, remove, saveLab
     const problem = check?.(current);
     if (problem) {
       const [key, msg] = problem;
-      const el = holder.querySelector(`[name="${key}"]`), hint = document.getElementById(`f-${key}-hint`);
+      const el = holder.querySelector(`[name="${key}"]`), hint = holder.querySelector(`#f-${key}-hint`);
       hint.textContent = msg; hint.classList.add('error');
       el.setAttribute('aria-invalid', 'true'); el.focus(); el.scrollIntoView({ block: 'center' });
       return;

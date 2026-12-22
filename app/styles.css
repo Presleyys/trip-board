@@ -120,14 +120,14 @@ dialog::backdrop { background: #171a2180; }
 
 /* Unfolded screen, tablets and computers: sections move to a left-hand rail */
 @media (min-width: 600px) {
-  #app { display: grid; grid-template: auto 1fr / 176px minmax(0, 1fr); max-width: 1120px; min-height: 100dvh; }
+  #app { display: grid; grid-template: auto 1fr / 204px minmax(0, 1fr); max-width: 1120px; min-height: 100dvh; }
   .top { grid-column: 2; padding: 20px 24px 16px 12px; }
   .nav { grid-area: 1 / 1 / 3 / 2; position: sticky; top: 0; height: 100dvh; padding: 24px 12px 96px 16px; flex-direction: column; gap: 4px; background: none; border: 0; overflow-y: auto; }
   .nav a { flex: none; min-height: 56px; display: flex; place-content: normal; align-items: center; gap: 12px; padding: 0 14px; border-radius: 14px; font-size: 1rem; }
   .nav a[aria-current] { background: var(--tint); }
   main { grid-column: 2; padding: 0 24px 40px 12px; }
   .fab { bottom: 24px; }
-  #toast { left: 188px; bottom: 24px; }
+  #toast { left: 216px; bottom: 24px; }
   dialog { width: min(560px, calc(100% - 48px)); height: fit-content; max-height: calc(100dvh - 48px); margin: auto; border-radius: 20px; }
   .sheet { max-height: calc(100dvh - 48px); }
 }
