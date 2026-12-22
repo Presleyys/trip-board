@@ -79,7 +79,7 @@ function zoneOptions() {
 
 // fields: array, or a function of the current values returning one.
 // check(values) returns null or [fieldKey, message]. save(values) may be async.
-export function formDialog({ title, fields, values, check, save, remove, saveLabel = 'Save' }) {
+export function formDialog({ title, fields, values, check, save, remove, after, intro, saveLabel = 'Save' }) {
   let current = { ...values };
   let dirty = false, saving = false;
   const holder = h('div', { class: 'fields' });
@@ -95,14 +95,14 @@ export function formDialog({ title, fields, values, check, save, remove, saveLab
   const control = f => {
     const id = 'f-' + f.key, v = current[f.key] ?? '';
     const common = { id, name: f.key, 'aria-describedby': id + '-hint' };
-    if (f.type === 'textarea') return h('textarea', { ...common, rows: 3, value: v });
+    if (f.type === 'textarea') return h('textarea', { ...common, rows: 3, value: v, maxLength: 5000 });
     if (f.type === 'select') return h('select', common, f.options.map(o => h('option', { value: o.value, selected: o.value === v }, o.label)));
     if (f.type === 'zone') {
       zoneOptions();
       return h('input', { ...common, value: v, list: 'zones', autocomplete: 'off', placeholder: 'City, e.g. Lisbon', onchange: e => { e.target.value = findZone(e.target.value) ?? e.target.value; } });
     }
     if (f.type === 'money') return h('input', { ...common, value: v, inputMode: 'decimal', autocomplete: 'off' });
-    return h('input', { ...common, type: f.type ?? 'text', value: v, autocomplete: 'off', maxLength: f.type ? undefined : 200 });
+    return h('input', { ...common, type: f.type ?? 'text', value: v, autocomplete: f.autocomplete ?? 'off', maxLength: f.type ? undefined : 200 });
   };
   const draw = () => holder.replaceChildren(...list().map(f => {
     if (f.type === 'choice') {
@@ -115,6 +115,11 @@ export function formDialog({ title, fields, values, check, save, remove, saveLab
   }));
   draw();
 
+  const point = ([key, msg]) => {
+    const el = holder.querySelector(`[name="${key}"]`), hint = holder.querySelector(`#f-${key}-hint`);
+    hint.textContent = msg; hint.classList.add('error');
+    el.setAttribute('aria-invalid', 'true'); el.focus(); el.scrollIntoView({ block: 'center' });
+  };
   const submit = async e => {
     e.preventDefault();
     if (saving) return;
@@ -124,20 +129,17 @@ export function formDialog({ title, fields, values, check, save, remove, saveLab
     const zones = list().filter(f => f.type === 'zone');
     for (const f of zones) current[f.key] = findZone(current[f.key]) ?? current[f.key];
     const problem = check?.(current);
-    if (problem) {
-      const [key, msg] = problem;
-      const el = holder.querySelector(`[name="${key}"]`), hint = holder.querySelector(`#f-${key}-hint`);
-      hint.textContent = msg; hint.classList.add('error');
-      el.setAttribute('aria-invalid', 'true'); el.focus(); el.scrollIntoView({ block: 'center' });
-      return;
-    }
+    if (problem) { point(problem); return; }
     saving = true;
-    try { await save(current); d.close(); } catch (err) { failed(err); } finally { saving = false; }
+    submitter.textContent = 'Please wait…';
+    // An error can name the field it belongs to; anything else is a failed save.
+    try { await save(current); d.close(); after?.(); } catch (err) { if (err.field) point([err.field, err.message]); else failed(err); } finally { saving = false; submitter.textContent = saveLabel; }
   };
+  const submitter = h('button', { type: 'submit', class: 'btn primary' }, saveLabel);
   const d = h('dialog', { 'aria-label': title }, h('form', { class: 'sheet', noValidate: true, onsubmit: submit, oninput: () => { dirty = true; } },
-    h('h2', {}, title), h('div', { class: 'sheet-body' }, holder),
+    h('h2', {}, title), h('div', { class: 'sheet-body' }, intro, holder),
     h('div', { class: 'actions' },
-      h('button', { type: 'submit', class: 'btn primary' }, saveLabel),
+      submitter,
       button('Cancel', () => leave()),
       remove && button('Delete', async () => { d.close(); await remove(); }, { kind: 'quiet end' }))));
   const leave = async () => { if (!dirty || await ask('Discard changes?', 'What you typed here has not been saved.', 'Discard')) d.close(); };

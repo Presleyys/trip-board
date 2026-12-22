@@ -1,6 +1,6 @@
 import { getState, update } from '../js/store.js';
 import { h, button, bar, toast, failed } from '../js/ui.js';
-import { budgetTotals, nextBooking, packed, putItem, removeItem } from '../js/model.js';
+import { budgetTotals, later, nextBooking, packed, putItem, removeItem } from '../js/model.js';
 import { showRange } from '../js/time.js';
 import { showMoney } from '../js/money.js';
 import { countdown, tripForm } from './home.js';
@@ -13,8 +13,10 @@ async function saveNotes() {
   if (!pending) return;
   const { id, text } = pending;
   pending = null;
+  const sent = document.getElementById('trip-notes');
   try {
-    await update(s => { const t = s.trips.find(x => x.id === id); if (t) { t.notes = text; t.notesAt = Date.now(); } }, { quiet: true });
+    await update(s => { const t = s.trips.find(x => x.id === id); if (t) { t.notes = text; t.notesAt = later(Date.now(), t.notesAt); } }, { quiet: true });
+    if (!pending) delete sent?.dataset.draft;
     const status = document.getElementById('notes-status');
     if (status) status.textContent = 'Saved';
   } catch (e) { pending ??= { id, text }; failed(e); }
@@ -46,8 +48,8 @@ export function overviewView(trip) {
         stat('budget', 'Spent', `${showMoney(b.spent, trip.currency)} of ${showMoney(b.planned, trip.currency)}`, bar(b.spent, b.planned, 'Budget used')),
         h('div', { class: 'card' },
           h('label', { htmlFor: 'trip-notes' }, h('strong', {}, 'Notes')),
-          h('textarea', { id: 'trip-notes', 'data-draft': '1', rows: 6, value: pending?.id === trip.id ? pending.text : trip.notes,
-            oninput: e => { pending = { id: trip.id, text: e.target.value }; document.getElementById('notes-status').textContent = 'Saving…'; clearTimeout(timer); timer = setTimeout(saveNotes, 600); },
+          h('textarea', { id: 'trip-notes', rows: 6, maxLength: 100000, value: pending?.id === trip.id ? pending.text : trip.notes,
+            oninput: e => { e.target.dataset.draft = '1'; pending = { id: trip.id, text: e.target.value }; document.getElementById('notes-status').textContent = 'Saving…'; clearTimeout(timer); timer = setTimeout(saveNotes, 600); },
             onblur: saveNotes }),
           h('p', { class: 'hint', id: 'notes-status', role: 'status' }, 'Saves as you type')),
         h('div', { class: 'wrap' }, button('Edit trip', async () => { await saveNotes(); tripForm(getState().trips.find(t => t.id === trip.id)); }, { glyph: 'edit' }),

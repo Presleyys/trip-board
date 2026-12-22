@@ -1,6 +1,8 @@
 import { getState, lastBackup, noteBackup, safetyCopy, update } from '../js/store.js';
 import { h, button, ask, dialog, toast, failed } from '../js/ui.js';
-import { applyFile, backupFile, diffStates, readFile, summaryFile, tripFile } from '../js/model.js';
+import { applyFile, asEdit, backupFile, diffStates, readFile, summaryFile, tripFile } from '../js/model.js';
+import { getConfig } from '../js/sync.js';
+import { syncCard } from './sync.js';
 import { today } from '../js/time.js';
 
 function download(name, data) {
@@ -51,7 +53,7 @@ function preview(file) {
       await update(s => applyFile(s, file, mode, Date.now()), { safetyCopy: true });
       d.close();
       location.hash = file.kind === 'trip' ? `#/trip/${file.trip.id}/overview` : '#/';
-      toast('Import finished. You can undo it under Backup.');
+      toast('Import finished. You can undo it under Sync.');
     } catch (e) { failed(e); }
   };
   const all = file.kind === 'backup';
@@ -60,7 +62,7 @@ function preview(file) {
     fresh ? h('p', {}, 'This trip will be added. Your other trips stay as they are.') : [
       h('p', {}, h('strong', {}, 'Merge'), ' combines both copies and keeps the newest version of each entry. ', effect('merge')),
       h('p', {}, h('strong', {}, all ? 'Restore' : 'Replace'), all ? ' swaps everything on this device for the file. ' : ' swaps this one trip for the file. ', effect('replace'))],
-    h('p', { class: 'muted' }, 'A safety copy is kept first, so you can undo this.')),
+    h('p', { class: 'muted' }, `A safety copy is kept first, so you can undo this.${getConfig() ? ' Sync carries the result to your other devices.' : ''}`)),
   [button(fresh ? 'Add trip' : 'Merge', () => run('merge'), { kind: 'primary' }), !fresh && button(all ? 'Restore' : 'Replace', () => run('replace')), button('Cancel', () => d.close(), { kind: 'quiet' })]);
 }
 
@@ -69,18 +71,18 @@ export async function dataView(state) {
   const input = h('input', { type: 'file', hidden: true, id: 'import-file', onchange: e => choose(e.target) });
   return {
     content: h('div', { class: 'columns' },
-      h('div', { class: 'stack' },
+      h('div', { class: 'stack' }, syncCard(),
         h('section', { class: 'card stack' }, h('h2', {}, 'Export'), h('p', {}, `One file with ${plural(state.trips.length, 'trip')} and ${plural(state.lists.length, 'packing list')}.`),
           h('p', { class: 'muted' }, last ? `Last backup from this device: ${when(last)}` : 'No backup made on this device yet. Clearing browser data would erase your trips.'),
           button('Export everything', () => exportAll().catch(failed), { kind: 'primary', glyph: 'save' }),
           h('p', { class: 'muted' }, 'To send one trip, open it and choose “Export trip”.')),
         h('section', { class: 'card stack' }, h('h2', {}, 'Import'), h('p', {}, 'Open a trip or backup file. You see what will change before anything happens.'), input, button('Choose a file', () => input.click()),
           safe && button(`Undo last import (${when(safe.at)})`, async () => {
-            if (!await ask('Undo last import?', `Everything goes back to how it was on ${when(safe.at)}. Changes made since then are swapped out, and you can press Undo again to get them back.`, 'Undo import')) return;
-            update(() => safe.state, { safetyCopy: true }).then(() => toast('Import undone')).catch(failed);
+            if (!await ask('Undo last import?', `Everything goes back to how it was on ${when(safe.at)}. Changes made since then are swapped out, and you can press Undo again to get them back.${getConfig() ? ' This also changes your synced devices.' : ''}`, 'Undo import')) return;
+            update(s => asEdit(s, safe.state, Date.now()), { safetyCopy: true }).then(() => toast('Import undone')).catch(failed);
           }, { kind: 'quiet' }))),
       h('div', { class: 'stack' },
-        h('section', { class: 'card stack' }, h('h2', {}, 'Move to another device'),
+        h('section', { class: 'card stack' }, h('h2', {}, 'Move by file instead'),
           h('ol', {}, h('li', {}, 'Export everything here.'), h('li', {}, 'Send the file over your own Wi-Fi or a cable.'), h('li', {}, 'On the other device, choose the file and press Merge.')),
           h('p', { class: 'muted' }, 'Files are not encrypted, so keep passport and card numbers out of your notes.')),
         h('section', { class: 'card stack' }, h('h2', {}, 'Life Hub'), h('p', {}, 'A small file with the next trip, packing progress and budget totals. It leaves out bookings and notes.'),

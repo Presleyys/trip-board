@@ -1,4 +1,5 @@
 import * as store from './store.js';
+import { start as startSync } from './sync.js';
 import { h, icon, toast, failed } from './ui.js';
 import { today } from './time.js';
 import { homeView } from '../views/home.js';
@@ -11,7 +12,7 @@ import { listsView } from '../views/lists.js';
 import { dataView } from '../views/data.js';
 
 const TABS = [['overview', 'Overview', 'home', overviewView], ['bookings', 'Bookings', 'ticket', bookingsView], ['days', 'Days', 'days', daysView], ['budget', 'Budget', 'budget', budgetView], ['packing', 'Packing', 'bag', packingView]];
-const MAIN = [['', 'Trips', 'home', homeView], ['lists', 'Lists', 'list', listsView], ['data', 'Backup', 'save', dataView]];
+const MAIN = [['', 'Trips', 'home', homeView], ['lists', 'Lists', 'list', listsView], ['data', 'Sync', 'save', dataView]];
 
 const app = document.getElementById('app');
 let shown = null, drawing = 0;
@@ -33,7 +34,7 @@ async function render() {
     view = await entry[3](trip, state);
   } else {
     const entry = MAIN.find(m => m[0] === a) ?? MAIN[0];
-    title = entry[0] === '' ? 'Trip Board' : entry[0] === 'lists' ? 'Packing lists' : 'Backup and moving';
+    title = entry[0] === '' ? 'Trip Board' : entry[0] === 'lists' ? 'Packing lists' : 'Sync and backup';
     side = nav(MAIN, '#/', entry[0]);
     view = await entry[3](state);
   }
@@ -43,6 +44,7 @@ async function render() {
   const same = shown === location.hash;
   const focus = same && app.contains(document.activeElement) ? document.activeElement.id : null;
   const draft = focus && document.activeElement.dataset.draft ? document.activeElement.value : null;
+  const caret = draft !== null ? document.activeElement.selectionStart : 0;
   const y = scrollY;
   document.title = title === 'Trip Board' ? title : `${title} – Trip Board`;
   app.replaceChildren(
@@ -53,6 +55,7 @@ async function render() {
     const el = document.getElementById(focus);
     if (el && draft !== null) el.value = draft;
     el?.focus({ preventScroll: true });
+    if (el && draft !== null) el.setSelectionRange(caret, caret);
   }
   shown = location.hash;
 }
@@ -60,10 +63,7 @@ const draw = () => render().catch(failed);
 
 try {
   await store.open();
-  store.onChange(source => {
-    if (source === 'other-tab' && document.activeElement?.id === 'trip-notes') return;
-    draw();
-  });
+  store.onChange(draw);
   addEventListener('hashchange', draw);
   // The countdown must be right when the app is reopened the next day.
   let day = today();
@@ -71,6 +71,7 @@ try {
   document.addEventListener('visibilitychange', newDay);
   setInterval(newDay, 60000);
   await render();
+  await startSync();
   navigator.storage?.persist?.();
 } catch (e) {
   console.error(e);

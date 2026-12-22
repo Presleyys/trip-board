@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-  <!-- The browser itself blocks any connection to other sites. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <!-- The browser itself blocks connections to anywhere except GitHub, which is used only if sync is turned on. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://api.github.com; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
   <meta name="theme-color" content="#F4F5F7">
   <title>Trip Board</title>
@@ -17,6 +17,6 @@
 <body>
   <div id="app"></div>
   <div id="toast" role="status" aria-live="polite"></div>
-  <noscript>Trip Board needs JavaScript. Nothing is sent anywhere.</noscript>
+  <noscript>Trip Board needs JavaScript.</noscript>
 </body>
 </html>

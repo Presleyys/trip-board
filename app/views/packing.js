@@ -1,6 +1,6 @@
 import { update } from '../js/store.js';
 import { h, button, bar, icon, dialog, formDialog, toast, failed } from '../js/ui.js';
-import { applyList, listFromTrip, newId, packed, putItem } from '../js/model.js';
+import { applyList, later, listFromTrip, newId, packed, putItem } from '../js/model.js';
 import { deleteItem, saveItem } from './bookings.js';
 
 // "Add an item" box that stays focused so several can be typed in a row.
@@ -49,7 +49,7 @@ export function packingView(trip, state) {
         }), { glyph: 'save' }),
         p.done > 0 && button('Untick all', () => {
           const ticked = trip.packing.filter(x => x.packed).map(x => x.id);
-          const set = value => update(s => { const t = s.trips.find(x => x.id === trip.id); for (const x of t.packing) if (ticked.includes(x.id)) Object.assign(x, { packed: value, updatedAt: Date.now() }); });
+          const set = value => update(s => { const t = s.trips.find(x => x.id === trip.id); for (const x of t.packing) if (ticked.includes(x.id)) Object.assign(x, { packed: value, updatedAt: later(Date.now(), x.updatedAt) }); });
           set(false).then(() => toast('All unticked', () => set(true).catch(failed))).catch(failed);
         }, { kind: 'quiet' })),
       group('To pack', trip.packing.filter(x => !x.packed)), group('Packed', trip.packing.filter(x => x.packed))),

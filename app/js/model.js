@@ -16,17 +16,22 @@ export const newTrip = (fields, now) => ({
 
 // ---- Editing -------------------------------------------------------------
 
+// A new edit always counts as later than what it replaces, even if this
+// device's clock runs behind the one that made the earlier edit.
+export const later = (now, previous = 0) => Math.max(now, previous + 1);
+
 export function putItem(holder, coll, item, now) {
   const i = holder[coll].findIndex(x => x.id === item.id);
-  const next = { ...item, updatedAt: now };
+  const next = { ...item, updatedAt: later(now, Math.max(holder[coll][i]?.updatedAt ?? 0, holder.deleted[item.id] ?? 0)) };
   if (i < 0) holder[coll].push(next); else holder[coll][i] = next;
   delete holder.deleted[item.id];
   return next;
 }
 // Deletions are remembered so a later merge does not bring the item back.
 export function removeItem(holder, coll, id, now) {
+  const old = holder[coll].find(x => x.id === id);
   holder[coll] = holder[coll].filter(x => x.id !== id);
-  holder.deleted[id] = now;
+  holder.deleted[id] = Math.max(now, !old ? 0 : coll === 'trips' ? lastChange(old) : old.updatedAt);
 }
 export function setCurrency(trip, currency) {
   if (trip.currency === currency) return trip;
@@ -145,6 +150,23 @@ export const listFromTrip = (trip, name) => ({
 
 // ---- Merging two copies --------------------------------------------------
 
+// The same text for the same content, whatever order it was stored in.
+const canon = v => JSON.stringify(v, (k, x) => (x && typeof x === 'object' && !Array.isArray(x)
+  ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : 1))) : x));
+const byId = items => [...items].sort((a, b) => (a.id < b.id ? -1 : 1));
+export const stateKey = s => canon({
+  deleted: s.deleted, lists: byId(s.lists),
+  trips: byId(s.trips).map(t => ({ ...t, ...Object.fromEntries(COLLECTIONS.map(c => [c, byId(t[c])])) })),
+});
+const ownFields = ({ deleted, notes, notesAt, bookings, plan, budget, expenses, packing, ...own }) => own;
+
+// Newest wins. On an exact tie every device must pick the same one, or two
+// devices would keep overwriting each other for ever.
+function newest(a, b, at = 'updatedAt', view = x => x) {
+  if (a[at] !== b[at]) return b[at] > a[at] ? b : a;
+  return canon(view(b)) > canon(view(a)) ? b : a;
+}
+
 function mergeDeleted(a, b) {
   const out = { ...a };
   for (const [id, at] of Object.entries(b)) out[id] = Math.max(out[id] ?? 0, at);
@@ -154,7 +176,7 @@ function mergeItems(mine, theirs, deleted) {
   const out = new Map(mine.map(x => [x.id, x]));
   for (const t of theirs) {
     const m = out.get(t.id);
-    if (!m || t.updatedAt > m.updatedAt) out.set(t.id, t);
+    out.set(t.id, m ? newest(m, t) : t);
   }
   return [...out.values()].filter(x => {
     if ((deleted[x.id] ?? 0) >= x.updatedAt) return false;
@@ -164,10 +186,10 @@ function mergeItems(mine, theirs, deleted) {
 }
 export function mergeTrip(mine, theirs) {
   const a = structuredClone(mine), b = structuredClone(theirs);
-  const winner = b.updatedAt > a.updatedAt ? b : a;
+  const winner = newest(a, b, 'updatedAt', ownFields);
   const out = { ...winner };
   setCurrency(a, winner.currency); setCurrency(b, winner.currency);
-  const noted = b.notesAt > a.notesAt ? b : a;
+  const noted = newest(a, b, 'notesAt', t => t.notes);
   out.notes = noted.notes; out.notesAt = noted.notesAt;
   out.deleted = mergeDeleted(a.deleted, b.deleted);
   for (const c of COLLECTIONS) out[c] = mergeItems(a[c], b[c], out.deleted);
@@ -187,6 +209,34 @@ export function mergeState(mine, theirs) {
   });
   const lists = mergeItems(structuredClone(mine.lists), structuredClone(theirs.lists), deleted);
   return { version: VERSION, trips: keep, lists, deleted };
+}
+
+// Turns "swap everything for this older copy" into ordinary edits made now.
+// Without this, the next merge would bring the newer entries straight back.
+export function asEdit(before, after, now) {
+  const out = structuredClone(after);
+  const restamp = (prev, next, tomb, view) => {
+    if (!prev) return tomb === undefined ? next.updatedAt : later(now, tomb);
+    const same = canon({ ...view(prev), updatedAt: 0 }) === canon({ ...view(next), updatedAt: 0 });
+    return same ? Math.max(prev.updatedAt, next.updatedAt) : later(now, prev.updatedAt);
+  };
+  const holder = (prev, next, coll, view = x => x) => {
+    const old = new Map(prev[coll].map(x => [x.id, x]));
+    for (const x of next[coll]) { x.updatedAt = restamp(old.get(x.id), x, prev.deleted[x.id], view); old.delete(x.id); }
+    for (const x of old.values()) next.deleted[x.id] = Math.max(now, coll === 'trips' ? lastChange(x) : x.updatedAt);
+    for (const x of next[coll]) delete next.deleted[x.id];
+  };
+  out.deleted = mergeDeleted(before.deleted, out.deleted);
+  for (const t of out.trips) {
+    const prev = before.trips.find(x => x.id === t.id);
+    if (!prev) continue;
+    t.deleted = mergeDeleted(prev.deleted, t.deleted);
+    for (const c of COLLECTIONS) holder(prev, t, c);
+    t.notesAt = t.notes === prev.notes ? Math.max(prev.notesAt, t.notesAt) : later(now, prev.notesAt);
+  }
+  holder(before, out, 'trips', ownFields);
+  holder(before, out, 'lists');
+  return out;
 }
 
 // What an import would change, for the preview.
@@ -289,14 +339,14 @@ export function readFile(raw) {
 
 // mode: 'merge' or 'replace'. A single trip only ever touches that trip.
 export function applyFile(state, file, mode, now) {
-  if (file.kind === 'backup') return mode === 'replace' ? structuredClone(file.state) : mergeState(state, file.state);
+  if (file.kind === 'backup') return mode === 'replace' ? asEdit(state, file.state, now) : mergeState(state, file.state);
   const out = structuredClone(state);
   const i = out.trips.findIndex(t => t.id === file.trip.id);
   if (i < 0) {
     const trip = structuredClone(file.trip);
     // Importing a trip you once deleted is a clear wish to have it back.
-    if (out.deleted[trip.id]) { delete out.deleted[trip.id]; trip.updatedAt = now; }
+    if (out.deleted[trip.id]) { trip.updatedAt = later(now, out.deleted[trip.id]); delete out.deleted[trip.id]; }
     out.trips.push(trip);
   } else out.trips[i] = mode === 'replace' ? structuredClone(file.trip) : mergeTrip(out.trips[i], file.trip);
-  return out;
+  return mode === 'replace' ? asEdit(state, out, now) : out;
 }

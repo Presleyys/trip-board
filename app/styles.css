@@ -135,3 +135,8 @@ dialog::backdrop { background: #171a2180; }
   .columns { grid-template-columns: 1fr 1fr; gap: 20px; }
   .columns > div > h2:first-child { margin-top: 0; }
 }
+
+.sync-line { display: flex; align-items: center; min-height: 48px; margin-top: 4px; padding: 4px; color: var(--muted); font-size: .875rem; }
+.attention { color: var(--text); font-weight: 600; }
+.steps { display: grid; gap: 8px; margin-bottom: 18px; }
+.steps .link { text-decoration: underline; }

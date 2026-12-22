@@ -1,6 +1,7 @@
 import { update } from '../js/store.js';
 import { h, button, bar, formDialog } from '../js/ui.js';
-import { checkTrip, newTrip, packed, phase, setCurrency, sortTrips } from '../js/model.js';
+import { checkTrip, later, newTrip, packed, phase, setCurrency, sortTrips } from '../js/model.js';
+import { syncLine } from './sync.js';
 import { deviceZone, isZone, showRange, today } from '../js/time.js';
 import { CURRENCIES, isCurrency } from '../js/money.js';
 
@@ -36,7 +37,7 @@ export function tripForm(trip) {
       await update(s => {
         const t = s.trips.find(x => x.id === trip.id);
         setCurrency(t, currency);
-        Object.assign(t, { name, destination, start, end, zone, updatedAt: now });
+        Object.assign(t, { name, destination, start, end, zone, updatedAt: later(now, t.updatedAt) });
       });
     },
   });
@@ -62,7 +63,7 @@ export function homeView(state) {
     hero = h('div', { class: 'card empty' }, h('h2', {}, 'No trips coming up'), h('p', {}, 'Add your next trip to start the countdown.'));
   }
   return {
-    content: h('div', { class: 'columns' }, h('div', {}, hero), h('div', {}, section('Later', upcoming), section('Past trips', past))),
+    content: h('div', { class: 'columns' }, h('div', {}, hero, syncLine()), h('div', {}, section('Later', upcoming), section('Past trips', past))),
     add: button('Add trip', () => tripForm(), { kind: 'primary fab', glyph: 'plus' }),
   };
 }
