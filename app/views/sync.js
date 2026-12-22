@@ -23,7 +23,7 @@ const live = () => h('span', { 'data-sync': '1', class: getStatus().kind === 'er
 export const syncLine = () => h('a', { class: 'sync-line', href: '#/data' }, live());
 
 const NEW_REPO = 'https://github.com/new?name=trip-board-data&visibility=private';
-const NEW_KEY = 'https://github.com/settings/personal-access-tokens/new?name=Trip+Board&description=Trip+Board+sync&expires_in=366&contents=write';
+const NEW_KEY = 'https://github.com/settings/personal-access-tokens/new?name=Trip+Board&description=Trip+Board+sync&expires_in=365&contents=write';
 const out = (href, text) => h('a', { class: 'link', href, target: '_blank', rel: 'noopener noreferrer' }, text);
 
 function passphraseForm(found) {
@@ -51,7 +51,7 @@ function setupForm() {
     title: 'Set up sync', saveLabel: 'Continue',
     intro: h('ol', { class: 'steps' },
       h('li', {}, 'First device only: ', out(NEW_REPO, 'create a private repository'), ' called trip-board-data and leave it empty.'),
-      h('li', {}, out(NEW_KEY, 'Create an access key'), ' for this device. Under Repository access choose “Only select repositories” and pick trip-board-data. Contents must be “Read and write”.'),
+      h('li', {}, out(NEW_KEY, 'Create an access key'), ' for this device, and add the device to its name, such as Trip Board phone. Under Repository access choose “Only select repositories” and pick trip-board-data. Contents must be “Read and write”.'),
       h('li', {}, 'Paste the key below. It stays on this device.')),
     values: { owner: c?.owner ?? guess, repo: c?.repo ?? 'trip-board-data', token: '' },
     fields: [

@@ -1,6 +1,6 @@
 // Keeps a full copy of the app on the device so it opens without internet.
 // The two lines below are filled in by "npm run stamp".
-const VERSION = 'dc9e883964b6';
+const VERSION = 'eb97dee1d893';
 const FILES = ["./","icons/icon-192.png","icons/icon-512.png","index.html","js/app.js","js/model.js","js/money.js","js/sample.js","js/store.js","js/sync-core.js","js/sync.js","js/time.js","js/ui.js","manifest.webmanifest","styles.css","views/bookings.js","views/budget.js","views/data.js","views/days.js","views/home.js","views/lists.js","views/overview.js","views/packing.js","views/sync.js"];
 
 const cacheName = 'trip-board-' + VERSION;
